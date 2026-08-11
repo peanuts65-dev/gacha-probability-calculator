@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ガチャ確率計算ツール</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: max(20px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+      background: #f4f6fb;
+      color: #192036;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+    }
+    main { width: min(100%, 640px); margin: 0 auto; }
+    .app-header { margin: 4px 4px 24px; }
+    .eyebrow { margin: 0 0 8px; color: #6456dc; font-size: .8rem; font-weight: 800; letter-spacing: .08em; }
+    .card {
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid #e6e9f2;
+      border-radius: 20px;
+      box-shadow: 0 12px 32px #1920360d;
+    }
+    .card-inner { padding: clamp(20px, 5vw, 32px); }
+    h1 { font-size: clamp(1.65rem, 7vw, 2rem); letter-spacing: -.03em; margin: 0 0 9px; }
+    .lead { margin: 0; color: #657087; font-size: .94rem; line-height: 1.7; }
+    .input-heading { display: flex; justify-content: space-between; align-items: center; margin: 0 0 14px; }
+    h2 { font-size: 1.05rem; margin: 0; }
+    .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    label { display: grid; gap: 8px; color: #313950; font-size: .9rem; font-weight: 800; }
+    input {
+      width: 100%; min-height: 56px; padding: 12px 13px; border: 2px solid #dce1ed; border-radius: 12px;
+      background: #fff; color: #192036; font: inherit; font-size: 1.2rem; font-weight: 750; outline: none;
+    }
+    input:focus { border-color: #6658db; box-shadow: 0 0 0 4px #6658db20; }
+    .hint { font-size: .78rem; color: #788299; font-weight: 500; }
+    .result {
+      position: relative; margin: 24px 0 0; padding: 25px 20px; border-radius: 16px;
+      background: linear-gradient(135deg, #604bd7, #7d58de); color: white; text-align: center;
+      box-shadow: 0 10px 20px #604bd733;
+    }
+    .result small { display: block; font-size: .85rem; font-weight: 750; letter-spacing: .03em; }
+    #answer { display: block; margin-top: 7px; font-size: clamp(2.7rem, 13vw, 4.5rem); font-variant-numeric: tabular-nums; font-weight: 850; letter-spacing: -.055em; line-height: 1; }
+    .note { margin: 13px 0 0; font-size: .85rem; opacity: .92; }
+    .result-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .mini-result { padding: 14px 8px; border: 1px solid #e4e7f0; border-radius: 13px; background: #fafbfe; text-align: center; }
+    .mini-result small { display: block; min-height: 2.7em; color: #5c667c; font-size: .75rem; font-weight: 750; line-height: 1.35; }
+    .mini-result output { display: block; margin-top: 8px; color: #28314a; font-size: clamp(1rem, 5vw, 1.35rem); font-variant-numeric: tabular-nums; font-weight: 850; letter-spacing: -.04em; }
+    .ceiling-panel { margin-top: 24px; padding-top: 24px; border-top: 1px solid #e6e9f2; }
+    .ceiling-heading { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+    .ceiling-heading::before { width: 8px; height: 22px; border-radius: 99px; background: #f0a133; content: ""; }
+    .ceiling-heading h2 { color: #3c3222; }
+    .ceiling-final { padding: 20px; border-radius: 15px; background: #fff5e7; color: #4f3513; text-align: center; }
+    .ceiling-final small { display: block; font-size: .84rem; font-weight: 800; }
+    .ceiling-final output { display: block; margin-top: 5px; color: #b86500; font-size: clamp(2rem, 10vw, 3rem); font-variant-numeric: tabular-nums; font-weight: 850; letter-spacing: -.05em; line-height: 1; }
+    .ceiling-status { margin: 10px 0 0; color: #735b38; font-size: .82rem; line-height: 1.5; text-align: center; }
+    .error { min-height: 1.4em; margin: 12px 2px 0; color: #c52d4c; font-size: .86rem; font-weight: 700; }
+    section { border-top: 1px solid #e6e9f2; padding: 24px clamp(20px, 5vw, 32px) 28px; }
+    section h2 { margin-bottom: 10px; }
+    p, li { line-height: 1.75; }
+    section p { margin: 0 0 14px; color: #525c71; font-size: .92rem; }
+    .formula { padding: 14px; border-radius: 11px; background: #f1effb; color: #413791; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88rem; font-weight: 700; overflow-wrap: anywhere; }
+    ul { margin: 14px 0 0; padding-left: 1.3em; color: #525c71; font-size: .88rem; }
+    @media (max-width: 520px) { .fields, .result-grid { grid-template-columns: 1fr; } .mini-result { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; text-align: left; } .mini-result small { min-height: 0; } .mini-result output { margin: 0; } }
+    @media (min-width: 700px) { body { display: grid; place-items: center; padding: 32px; } .app-header { margin-bottom: 20px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="app-header">
+      <p class="eyebrow">GACHA PROBABILITY</p>
+      <h1>ガチャ確率計算ツール</h1>
+      <p class="lead">指定した回数引いたときに、少なくとも1回当たる確率を計算します。</p>
+    </header>
+
+    <div class="card">
+      <div class="card-inner">
+      <div class="input-heading"><h2>条件を入力</h2></div>
+
+      <div class="fields">
+        <label>1回あたりの当選確率（%）
+          <input id="probability" type="number" min="0" max="100" step="any" value="1" inputmode="decimal" />
+          <span class="hint">例：1%なら「1」</span>
+        </label>
+        <label>ガチャを引く回数
+          <input id="draws" type="number" min="0" step="1" value="100" inputmode="numeric" />
+          <span class="hint">例：100回なら「100」</span>
+        </label>
+        <label>天井回数
+          <input id="ceiling" type="number" min="1" step="1" value="200" inputmode="numeric" />
+          <span class="hint">例：200回目で確定なら「200」</span>
+        </label>
+      </div>
+
+      <div class="result" aria-live="polite">
+        <small>少なくとも1回当たる確率</small>
+        <output id="answer">63.40%</output>
+        <p class="note" id="detail">100回とも外れる確率：36.60%</p>
+      </div>
+      <div class="result-grid" aria-live="polite">
+        <div class="mini-result">
+          <small>2回以上当たる確率</small>
+          <output id="atLeastTwo">26.42%</output>
+        </div>
+        <div class="mini-result">
+          <small>3回以上当たる確率</small>
+          <output id="atLeastThree">7.94%</output>
+        </div>
+        <div class="mini-result">
+          <small>ちょうど1回当たる確率</small>
+          <output id="exactlyOne">36.97%</output>
+        </div>
+      </div>
+      <div class="ceiling-panel" aria-live="polite">
+        <div class="ceiling-heading"><h2>天井を含めた確率</h2></div>
+        <div class="ceiling-final">
+          <small>天井を含めた最終的な当選確率</small>
+          <output id="ceilingFinal">39.423007%</output>
+          <p class="ceiling-status" id="ceilingStatus">100回では天井（200回）に届かないため、通常抽選のみの結果です。</p>
+        </div>
+        <div class="result-grid">
+          <div class="mini-result">
+            <small>天井前に通常抽選で当たる確率</small>
+            <output id="ceilingNormal">63.396766%</output>
+          </div>
+          <div class="mini-result">
+            <small>通常で当たらず天井で当たる確率</small>
+            <output id="ceilingHit">0%</output>
+          </div>
+        </div>
+      </div>
+      <p class="error" id="error" aria-live="polite"></p>
+      </div>
+
+      <section>
+        <h2>計算式をやさしく説明すると</h2>
+        <p>「1回以上当たる確率」を直接計算する代わりに、まず<strong>全部外れる確率</strong>を求めます。最後にそれを100%から引けば答えになります。</p>
+        <div class="formula" id="formula">1 − (1 − 0.01)¹⁰⁰ = 0.6340</div>
+        <ul>
+          <li>1%は小数では <strong>0.01</strong> です。</li>
+          <li>1回外れる確率は <strong>1 − 0.01 = 0.99</strong> です。</li>
+          <li>100回とも外れる確率は <strong>0.99を100回かける</strong>ことなので、0.99¹⁰⁰ です。</li>
+          <li>したがって、少なくとも1回当たる確率は <strong>1 − 0.99¹⁰⁰</strong> になります。</li>
+        </ul>
+        <h2 style="margin-top: 24px;">天井の計算式</h2>
+        <p>天井が200回なら、通常抽選は199回目までです。199回すべて外れる確率が「天井で当たる確率」になり、通常で当たる確率と足すと最終的な当選確率になります。</p>
+        <div class="formula" id="ceilingFormula">天井に届かない場合：通常抽選の結果がそのまま最終結果です。</div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const probability = document.getElementById('probability');
+    const draws = document.getElementById('draws');
+    const ceiling = document.getElementById('ceiling');
+    const answer = document.getElementById('answer');
+    const detail = document.getElementById('detail');
+    const formula = document.getElementById('formula');
+    const error = document.getElementById('error');
+    const atLeastTwo = document.getElementById('atLeastTwo');
+    const atLeastThree = document.getElementById('atLeastThree');
+    const exactlyOne = document.getElementById('exactlyOne');
+    const ceilingFinal = document.getElementById('ceilingFinal');
+    const ceilingNormal = document.getElementById('ceilingNormal');
+    const ceilingHit = document.getElementById('ceilingHit');
+    const ceilingStatus = document.getElementById('ceilingStatus');
+    const ceilingFormula = document.getElementById('ceilingFormula');
+    const fmt = value => new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 6 }).format(value);
+
+    function binomialProbability(count, hits, probabilityOfHit) {
+      if (hits < 0 || hits > count) return 0;
+      if (probabilityOfHit === 0) return hits === 0 ? 1 : 0;
+      if (probabilityOfHit === 1) return hits === count ? 1 : 0;
+      let combination = 1;
+      for (let index = 1; index <= hits; index += 1) {
+        combination *= (count - hits + index) / index;
+      }
+      return combination * Math.pow(probabilityOfHit, hits) * Math.pow(1 - probabilityOfHit, count - hits);
+    }
+
+    function probabilityAtLeast(count, minimumHits, probabilityOfHit) {
+      let probabilityBelowMinimum = 0;
+      for (let hits = 0; hits < minimumHits; hits += 1) {
+        probabilityBelowMinimum += binomialProbability(count, hits, probabilityOfHit);
+      }
+      return Math.max(0, Math.min(1, 1 - probabilityBelowMinimum));
+    }
+
+    function calculate() {
+      const percent = Number(probability.value);
+      const count = Number(draws.value);
+      const ceilingCount = Number(ceiling.value);
+      if (!Number.isFinite(percent) || !Number.isFinite(count) || !Number.isFinite(ceilingCount) || percent < 0 || percent > 100 || count < 0 || !Number.isInteger(count) || ceilingCount < 1 || !Number.isInteger(ceilingCount)) {
+        error.textContent = '当選確率は0〜100、ガチャ回数は0以上、天井回数は1以上の整数で入力してください。';
+        answer.textContent = '—'; detail.textContent = ''; formula.textContent = '入力値を確認してください。';
+        atLeastTwo.textContent = '—'; atLeastThree.textContent = '—'; exactlyOne.textContent = '—';
+        ceilingFinal.textContent = '—'; ceilingNormal.textContent = '—'; ceilingHit.textContent = '—'; ceilingStatus.textContent = ''; ceilingFormula.textContent = '入力値を確認してください。';
+        return;
+      }
+      error.textContent = '';
+      const p = percent / 100;
+      const miss = Math.pow(1 - p, count);
+      const hit = 1 - miss;
+      const hitAtLeastTwo = probabilityAtLeast(count, 2, p);
+      const hitAtLeastThree = probabilityAtLeast(count, 3, p);
+      const hitExactlyOne = binomialProbability(count, 1, p);
+      const regularDrawsBeforeCeiling = Math.min(count, ceilingCount - 1);
+      const normalBeforeCeiling = 1 - Math.pow(1 - p, regularDrawsBeforeCeiling);
+      const reachesCeiling = count >= ceilingCount;
+      const hitByCeiling = reachesCeiling ? Math.pow(1 - p, ceilingCount - 1) : 0;
+      const finalWithCeiling = normalBeforeCeiling + hitByCeiling;
+      answer.textContent = `${fmt(hit * 100)}%`;
+      detail.textContent = `${fmt(count)}回とも外れる確率：${fmt(miss * 100)}%`;
+      atLeastTwo.textContent = `${fmt(hitAtLeastTwo * 100)}%`;
+      atLeastThree.textContent = `${fmt(hitAtLeastThree * 100)}%`;
+      exactlyOne.textContent = `${fmt(hitExactlyOne * 100)}%`;
+      ceilingNormal.textContent = `${fmt(normalBeforeCeiling * 100)}%`;
+      ceilingHit.textContent = `${fmt(hitByCeiling * 100)}%`;
+      ceilingFinal.textContent = `${fmt(finalWithCeiling * 100)}%`;
+      if (reachesCeiling) {
+        ceilingStatus.textContent = `${fmt(ceilingCount)}回目の天井まで引くため、通常抽選は${fmt(ceilingCount - 1)}回です。`;
+        ceilingFormula.textContent = `通常：1 − (1 − ${fmt(p)})^${fmt(ceilingCount - 1)} ／ 天井：(1 − ${fmt(p)})^${fmt(ceilingCount - 1)} ／ 合計：${fmt(finalWithCeiling)}`;
+      } else {
+        ceilingStatus.textContent = `${fmt(count)}回では天井（${fmt(ceilingCount)}回）に届かないため、通常抽選のみの結果です。`;
+        ceilingFormula.textContent = `天井に届かないため：1 − (1 − ${fmt(p)})^${fmt(count)} = ${fmt(finalWithCeiling)}`;
+      }
+      formula.textContent = `1 − (1 − ${fmt(p)})^${fmt(count)} = ${fmt(hit)}`;
+    }
+    probability.addEventListener('input', calculate);
+    draws.addEventListener('input', calculate);
+    ceiling.addEventListener('input', calculate);
+    calculate();
+  </script>
+</body>
+</html>
